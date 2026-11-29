@@ -14,7 +14,7 @@ let
       substituteInPlace custom_libs/subliminal_patch/providers/animetosho.py \
         --replace-fail feed.animetosho.org feed.animetosho.net \
         --replace-fail "storage_download_url + '{}/{}.xz'.format(hex_id, subtitle_file['id'])" "subtitle_file['url']" \
-        --replace-fail "subtitle_file['info'].get('lang', 'eng')" "subtitle_file['info'].get('language_code', 'eng')"
+        --replace-fail "info.get('lang', 'eng')" "info.get('language_code', 'eng')"
       substituteInPlace bazarr/subtitles/refiners/anidb.py \
         --replace-fail "anidb_episode_id = anidb_client.get_episode_ids(" "_, anidb_episode_id = anidb_client.get_episode_ids("
     '';
