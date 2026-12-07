@@ -5,7 +5,10 @@
   ...
 }:
 {
-  imports = [ ./system.nix ];
+  imports = [
+    ./nix-gc.nix
+    ./system.nix
+  ];
 
   security.pam.services.sudo_local.touchIdAuth = true;
   system.primaryUser = "ted";
@@ -65,31 +68,18 @@
     ];
   };
 
-  launchd.daemons =
-    let
-      nix = "/nix/var/nix/profiles/default/bin/nix";
-      nixJob = name: script: Hour: Minute: {
-        command = pkgs.writeShellScript name ''
-          set -eu
-          ${script}
-        '';
-        serviceConfig = {
-          StartCalendarInterval = [
-            {
-              Weekday = 0; # Sunday
-              inherit Hour Minute;
-            }
-          ];
-          StandardOutPath = "/var/log/${name}.log";
-          StandardErrorPath = "/var/log/${name}.log";
-        };
-      };
-    in
-    {
-      nix-gc = nixJob "nix-gc" ''
-        ${nix} profile wipe-history --profile /nix/var/nix/profiles/system --older-than 30d
-        ${nix} store gc
-      '' 3 15;
-      nix-optimise = nixJob "nix-optimise" "${nix} store optimise" 3 45;
+  launchd.daemons.nix-optimise = {
+    command = "/nix/var/nix/profiles/default/bin/nix store optimise";
+    serviceConfig = {
+      StartCalendarInterval = [
+        {
+          Weekday = 0; # Sunday
+          Hour = 3;
+          Minute = 45;
+        }
+      ];
+      StandardOutPath = "/var/log/nix-optimise.log";
+      StandardErrorPath = "/var/log/nix-optimise.log";
     };
+  };
 }
