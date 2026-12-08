@@ -26,6 +26,11 @@ user_pref("zen.workspaces.continue-where-left-off", true);
 user_pref("zen.window-sync.sync-only-pinned-tabs", true);
 user_pref("privacy.userContext.enabled", false);
 
+// Little Zen has no on/off pref: turn off its system-wide shortcut and its
+// link modifier click (an empty value matches no click)
+user_pref("zen.keyboard.global-shortcuts.enabled", false);
+user_pref("zen.little-window.link-activation-method", "");
+
 // Better Find Bar mod (zen-mods-export.json)
 user_pref("theme-better_find_bar-enable_custom_background", true);
 user_pref("theme.better_find_bar.custom_background", "#282828");
