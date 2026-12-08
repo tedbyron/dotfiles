@@ -42,7 +42,6 @@
       "lunar"
       "nextdns-app"
       "rectangle"
-      "spotify"
       "zen"
     ];
 

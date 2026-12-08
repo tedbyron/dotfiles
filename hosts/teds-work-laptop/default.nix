@@ -32,7 +32,7 @@
     map (app: { inherit app; }) [
       "/Applications/Zen.app/"
       "/Applications/Bitwarden.app/"
-      "/Applications/Spotify.app/"
+      "/System/Applications/Music.app/"
       "/Applications/Figma.app/"
       "${userPrograms "ghostty"}/Applications/Ghostty.app/"
       "${userPrograms "vscode"}/Applications/Visual Studio Code.app/"
