@@ -17,6 +17,11 @@
       cargo-generate
       cargo-pgo
       cargo-watch
+      # Not in nixpkgs 26.05
+      (lib.warnIf (pkgs ? cf && lib.versionAtLeast pkgs.cf.version "1.0.0")
+        "packages.nix: stable nixpkgs now has cf ${pkgs.cf.version}; switch unstable.cf to cf"
+        unstable.cf
+      )
       unstable.claude-code
       delta
       fd
