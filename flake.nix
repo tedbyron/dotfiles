@@ -66,7 +66,15 @@
   outputs =
     { self, ... }@inputs:
     let
-      overlays = [ ];
+      overlays = [
+        # programs.neovim wraps unstable's neovim-unwrapped with pkgs' wrapper,
+        # which has to match it (0.13 renamed the desktop file the wrapper edits)
+        (_: prev: {
+          inherit (inputs.nixpkgs-unstable.legacyPackages.${prev.stdenv.hostPlatform.system})
+            wrapNeovimUnstable
+            ;
+        })
+      ];
 
       isDarwin =
         system:
