@@ -27,7 +27,16 @@ in
   launchd.user.agents.opentamer.serviceConfig = {
     KeepAlive = true;
     ProcessType = "Interactive";
+    # The app runs under LaunchServices, not as this job's child, so reloading
+    # the job (a new store path) kills only `open` and leaves the old app
+    # running next to the new one. Quit any running copy first
     ProgramArguments = lib.ted.waitForNix [
+      "/bin/sh"
+      "-c"
+      ''
+        /usr/bin/pkill -x OpenTamer && sleep 2
+        exec "$0" "$@"
+      ''
       "/usr/bin/open"
       "-W"
       "-g"
