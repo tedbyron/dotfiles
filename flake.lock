@@ -548,11 +548,11 @@
         "treefmt": "treefmt"
       },
       "locked": {
-        "lastModified": 1795541872,
-        "narHash": "sha256-a5nao9mWmr6HtAMKpem0r4Qocb6WSdvywL3+2V+b1tI=",
+        "lastModified": 1797912113,
+        "narHash": "sha256-8OqJKspXoxiBJCfdDv3HDavypS9lspXQyx6l4HO9t9U=",
         "owner": "tedbyron",
         "repo": "tedbot",
-        "rev": "a9e601bc611396ed08627e4ddfecdd61b62ccf89",
+        "rev": "bc0abca0ee342affa2be855d8a4dedd6ecbf6b07",
         "type": "github"
       },
       "original": {
