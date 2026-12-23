@@ -28,6 +28,11 @@ let
     def jellyfin(path):
         return json.loads(fetch("http://127.0.0.1:8096" + path, jellyfin_auth))
 
+    # label: reads backslash and % escapes and a leading @ as a file to read
+    def label_text(name):
+        text = name.replace("\\", "\\\\").replace("%", "%%")
+        return "\\" + text if text.startswith("@") else text
+
     def render(name, number):
         color = colors[(int(float(number)) - 1) % len(colors)]
         with tempfile.TemporaryDirectory() as tmp:
@@ -36,7 +41,7 @@ let
                 magick, "-size", "800x400", "xc:none", "-fill", color,
                 "-draw", "roundrectangle 0,0 799,399 64,64",
                 "(", "-background", "none", "-fill", "white", "-font", font,
-                "-size", "680x240", "-gravity", "center", f"label:{name}", ")",
+                "-size", "680x240", "-gravity", "center", "label:" + label_text(name), ")",
                 "-gravity", "center", "-composite", "-strip", out,
             ], check=True, capture_output=True)
             return open(out, "rb").read()
@@ -85,10 +90,12 @@ let
                 )
         print(f"set {name} logo to {digest}")
 
-    # Runs at load, when Jellyfin may still be starting (503s until it's up)
-    for _ in range(60):
+    # Runs at load, when Jellyfin and ErsatzTV may still be waiting for the NAS
+    # (Jellyfin 503s until it's up); failing here would alert until the next run
+    while True:
         try:
             jellyfin("/System/Info/Public")
+            fetch("http://127.0.0.1:8409/")
             break
         except OSError:
             time.sleep(10)

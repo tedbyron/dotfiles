@@ -157,13 +157,19 @@ let
 
           # These keep running during maintenance and fail while Jellyfin is down. They only
           # run hourly, so without this JobFailing fires when the silence ends
+          ready=
           for _ in {1..60}; do
-            /usr/bin/curl -fsS -m 2 -o /dev/null http://127.0.0.1:8096/health \
-              && /usr/bin/curl -fsS -m 2 -o /dev/null http://127.0.0.1:8409/ \
-              && break
+            if /usr/bin/curl -fsS -m 2 -o /dev/null http://127.0.0.1:8096/health \
+              && /usr/bin/curl -fsS -m 2 -o /dev/null http://127.0.0.1:8409/; then
+              ready=1
+              break
+            fi
             sleep 2
           done
-          for label in ${agents.jellyfin-posters.serviceConfig.Label} ${agents.ersatztv-logos.serviceConfig.Label}; do
+          if [ -z "$ready" ]; then
+            echo "Jellyfin or ErsatzTV still isn't answering after 2 minutes; starting its jobs anyway" >&2
+          fi
+          for label in ${agents.jellyfin-posters.serviceConfig.Label} ${agents.ersatztv-logos.serviceConfig.Label} ${agents.ersatztv-trash.serviceConfig.Label}; do
             /bin/launchctl kickstart "gui/$uid/$label" || echo "couldn't start $label" >&2
           done
 

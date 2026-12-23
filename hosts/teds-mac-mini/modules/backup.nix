@@ -104,13 +104,25 @@ let
     {
       name = "ersatztv";
       path = "${appSupport}/ersatztv";
+      # Channel logos, uploaded or made by ersatztv-logos, live in the cache
+      include = [
+        "/cache/"
+        "/cache/artwork/"
+        "/cache/artwork/logos/***"
+      ];
       exclude = [
-        "cache/"
+        "/cache/**"
         "ffmpeg"
         "logs/"
         "search-index/"
         "temp-pool/"
       ];
+    }
+    {
+      # Which logos it made, so a restore doesn't take them for uploaded ones
+      name = "ersatztv-logos";
+      path = "${share}/ersatztv-logos";
+      exclude = [ ];
     }
     {
       name = "qbittorrent";
@@ -135,9 +147,13 @@ let
   copy =
     source:
     let
+      # rsync takes the first matching rule, so includes go first
+      includes = lib.concatMapStringsSep " " (e: "--include ${lib.escapeShellArg e}") (
+        source.include or [ ]
+      );
       excludes = lib.concatMapStringsSep " " (e: "--exclude ${lib.escapeShellArg e}") source.exclude;
     in
-    "copy ${lib.escapeShellArg source.name} ${lib.escapeShellArg source.path} ${excludes}";
+    "copy ${lib.escapeShellArg source.name} ${lib.escapeShellArg source.path} ${includes} ${excludes}";
 
   backup = pkgs.writeShellScript "media-backup" ''
     set -euo pipefail

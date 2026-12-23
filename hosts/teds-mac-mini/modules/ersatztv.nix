@@ -33,6 +33,12 @@ let
       sleep 5
     done
 
+    # Jellyfin libraries are only discovered at startup
+    until ${pkgs.curl}/bin/curl -fsS -m 2 -o /dev/null http://127.0.0.1:8096/health; do
+      echo "waiting for jellyfin"
+      sleep 5
+    done
+
     mkdir -p "${dataDir}"
     ln -sfn ${ffmpeg}/bin "${ffmpegDir}"
 
@@ -87,6 +93,15 @@ let
 
     if not stale():
         sys.exit(0)
+
+    # Wait out restarts and NAS maintenance instead of failing (and alerting)
+    while True:
+        try:
+            etv("/api/sessions")
+            jellyfin("/System/Info/Public")
+            break
+        except OSError:
+            time.sleep(10)
 
     # Resetting a playout changes what's on now, so wait for nobody to be watching
     if etv("/api/sessions"):
