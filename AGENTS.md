@@ -153,7 +153,8 @@ backups. Redo by hand after a rebuild without backups:
   24h, moves to `orphaned/` and is purged after 72h; malware blocker every 5 min
   with Cleanuparr's `blacklist_permissive` for Sonarr and Radarr (covers the 4K
   instances too), "delete if any file is blocked" off (the list includes
-  `.nfo`/`.txt`, which normal releases carry).
+  `.nfo`/`.txt`, which normal releases carry); auth disabled for local addresses
+  (it's bound to `127.0.0.1` and not behind Caddy).
 - Seerr: default profiles HD Bluray + WEB, WEB-1080p, and [Anime] Remux-1080p
   for anime (folders and libraries are set in `seerr.nix`). An override rule
   (Settings → Services → Radarr) sends movies with TMDb's anime keyword (210024)
