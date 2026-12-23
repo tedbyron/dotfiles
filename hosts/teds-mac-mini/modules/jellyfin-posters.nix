@@ -117,7 +117,9 @@ let
             json.dump(data, f, indent=2)
         os.replace(path + ".tmp", path)
 
-    for _ in range(60):
+    # At boot Jellyfin can wait a long time for the NAS; failing here instead
+    # would leave the job failed (and alerting) until the next hourly run
+    while True:
         try:
             jellyfin("/System/Info/Public")
             seerr("/status")
@@ -159,27 +161,37 @@ let
             continue
 
         kind = "movie" if item["Type"] == "Movie" else "tv"
+        progress = False
         try:
             details = seerr(f"/{kind}/{tmdb}")
             poster, backdrop = details.get("posterPath"), details.get("backdropPath")
             if poster and item["Id"] not in posters:
                 download(item["Id"], "Primary", poster)
                 posters[item["Id"]] = poster
+                progress = True
                 print(f"set {item['Name']} poster to {poster}")
             if backdrop and item["Id"] not in backdrops_done:
                 set_backdrop(item["Id"], backdrop)
                 backdrops_done[item["Id"]] = backdrop
+                progress = True
                 print(f"set {item['Name']} backdrop to {backdrop}")
             if backdrop and item["Id"] not in thumbs:
                 set_thumb(item["Id"], backdrop)
                 thumbs[item["Id"]] = backdrop
+                progress = True
                 print(f"set {item['Name']} thumb to {backdrop}")
             failures.pop(item["Id"], None)
-            fresh = jellyfin(f"/Items?Ids={item['Id']}")["Items"][0]
-            tags[item["Id"]] = current(fresh)
         except Exception as e:
             failures[item["Id"]] = failures.get(item["Id"], 0) + 1
             print(f"failed {item['Name']} ({failures[item['Id']]} runs): {e}")
+        # Snapshot the tags after any step that worked, even if a later one
+        # failed, or the next run sees the new art as changed and redoes it
+        if progress:
+            try:
+                fresh = jellyfin(f"/Items?Ids={item['Id']}")["Items"][0]
+                tags[item["Id"]] = current(fresh)
+            except Exception as e:
+                print(f"failed to read {item['Name']}'s image tags: {e}")
 
     os.makedirs(state_dir, exist_ok=True)
     save("posters.json", posters)

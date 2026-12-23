@@ -73,10 +73,13 @@ let
     # regenerable from the media, so it lives on the NAS, outside the backups
     mkdir -p ${subtitleDir} ${dataDir}/data
     if [ -d ${dataDir}/data/subtitles ] && [ ! -L ${dataDir}/data/subtitles ]; then
-      ${lib.getExe pkgs.rsync} -rlpt ${dataDir}/data/subtitles/ ${subtitleDir}/
-      rm -rf ${dataDir}/data/subtitles
+      ${lib.getExe pkgs.rsync} -rlpt ${dataDir}/data/subtitles/ ${subtitleDir}/ &&
+        rm -rf ${dataDir}/data/subtitles
     fi
-    ln -sfn ${subtitleDir} ${dataDir}/data/subtitles
+    # A failed copy keeps the local folder, and the next start tries again
+    if [ ! -d ${dataDir}/data/subtitles ] || [ -L ${dataDir}/data/subtitles ]; then
+      ln -sfn ${subtitleDir} ${dataDir}/data/subtitles
+    fi
 
     ln -sfn ${fallbackFonts} ${dataDir}/fonts
     if [ -e ${cfgDir}/encoding.xml ]; then
@@ -105,9 +108,9 @@ let
   };
 
   userDefaults = pkgs.writeText "jellyfin-user-defaults.py" ''
-    import json, sys, time, urllib.request
+    import json, os, sys, time, urllib.request
 
-    token_file, template_name, subtitle_defaults, audio_defaults = sys.argv[1:]
+    token_file, state_file, template_name, subtitle_defaults, audio_defaults = sys.argv[1:]
     token = open(token_file).read().strip()
     subtitle_defaults = json.loads(subtitle_defaults)
     audio_defaults = json.loads(audio_defaults)
@@ -169,6 +172,9 @@ let
                 if template_views.get(v) in ids
             ]
 
+    # Users that already got the language defaults
+    handled = set(json.load(open(state_file))) if os.path.exists(state_file) else set()
+
     for user in users:
         config = user["Configuration"]
         changed = False
@@ -184,18 +190,27 @@ let
             changed = True
             print(f"applied {template_name}'s home layout to {user['Name']}")
 
-        if not config.get("SubtitleLanguagePreference"):
-            config.update(subtitle_defaults)
-            changed = True
-            print(f"applied subtitle defaults to {user['Name']}")
+        # Once per user: an empty language is also how Jellyfin stores "Any
+        # language", so a later empty value is the user's choice
+        if user["Id"] not in handled:
+            if not config.get("SubtitleLanguagePreference"):
+                config.update(subtitle_defaults)
+                changed = True
+                print(f"applied subtitle defaults to {user['Name']}")
 
-        if not config.get("AudioLanguagePreference"):
-            config.update(audio_defaults)
-            changed = True
-            print(f"applied audio defaults to {user['Name']}")
+            if not config.get("AudioLanguagePreference"):
+                config.update(audio_defaults)
+                changed = True
+                print(f"applied audio defaults to {user['Name']}")
 
         if changed:
             call("POST", f"/Users/{user['Id']}/Configuration", config)
+        handled.add(user["Id"])
+
+    os.makedirs(os.path.dirname(state_file), exist_ok=True)
+    with open(state_file + ".tmp", "w") as f:
+        json.dump(sorted(handled), f, indent=2)
+    os.replace(state_file + ".tmp", state_file)
   '';
 
   userDefaultsArgs = [
@@ -203,6 +218,7 @@ let
     "-I"
     "${userDefaults}"
     "/Users/ted/.config/jelly-metrics/token"
+    "/Users/ted/.local/share/jellyfin-user-defaults/handled.json"
     "tb"
     (builtins.toJSON subtitleDefaults)
     (builtins.toJSON audioDefaults)
