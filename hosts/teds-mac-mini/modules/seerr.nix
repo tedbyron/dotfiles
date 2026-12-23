@@ -20,6 +20,12 @@ let
     in
     "status={${none}.includes(${status}) && !${none}.includes(${status4k}) ? ${status4k} : ${status}}";
 
+  # The Jellyfin scan calls any video wider than 2000 pixels 4K, so 2K web
+  # releases (2048x1024) in the HD libraries showed as 4K and blocked 4K
+  # requests. Each copy has its own library ("Movies 4K", "Shows 4K"), so go
+  # by the library being scanned instead.
+  in4kLibrary = "this.currentLibrary.name.endsWith(' 4K')";
+
   seerr = unstable.seerr.overrideAttrs (old: {
     postPatch = (old.postPatch or "") + ''
       for file in src/components/{TitleCard/TmdbTitleCard,MediaSlider/index,CollectionDetails/index,Common/ListView/index}.tsx; do
@@ -28,6 +34,9 @@ let
       done
       substituteInPlace src/components/PersonDetails/index.tsx --replace-fail \
         'status={media.mediaInfo?.status}' ${lib.escapeShellArg (cardStatus "media")}
+      substituteInPlace server/lib/scanners/jellyfin/index.ts \
+        --replace-fail '(MediaStream.Width ?? 0) > 2000' ${lib.escapeShellArg in4kLibrary} \
+        --replace-fail '(MediaStream.Width ?? 0) <= 2000' ${lib.escapeShellArg "!${in4kLibrary}"}
     '';
 
     nativeBuildInputs = old.nativeBuildInputs ++ [
