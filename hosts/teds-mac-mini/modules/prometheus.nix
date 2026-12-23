@@ -13,14 +13,25 @@ let
 
   yaml = pkgs.formats.yaml { };
 
+  byName = name: lib.findFirst (s: s.name == name) null services;
+  jellyfin = byName "Jellyfin";
+  seerr = byName "Seerr";
+
   services = [
     {
       name = "Jellyfin";
       url = "http://127.0.0.1:8096/health";
+      # What else fails with it; see `service` below
+      public = "https://stream.ted.ooo/health";
+      jobs = [
+        "jellyfin"
+        "jellyfin-metrics"
+      ];
     }
     {
       name = "Seerr";
       url = "http://127.0.0.1:5055/api/v1/status";
+      public = "https://request.ted.ooo/api/v1/status";
     }
     {
       name = "Sonarr";
@@ -82,6 +93,15 @@ let
   serviceName = lib.concatMapStrings (
     s: ''{{ if eq $labels.instance "${s.url}" }}${s.name}{{ end }}''
   ) services;
+  # A `service` label on alerts a service's outage causes, so Alertmanager can
+  # hold them back while its ServiceDown fires (alertmanager.nix)
+  service = labelName: valuesOf: {
+    service = lib.concatMapStrings (
+      s:
+      lib.concatMapStrings (v: ''{{ if eq $labels.${labelName} "${v}" }}${s.name}{{ end }}'') (valuesOf s)
+    ) services;
+  };
+
   # https://stream.ted.ooo/health -> stream.ted.ooo
   host = ''{{ reReplaceAll "^https?://([^/]+).*" "$1" $labels.instance }}'';
 
@@ -115,6 +135,7 @@ let
             alert = "ServiceDown";
             expr = ''probe_success{job="services"} == 0'';
             "for" = "5m";
+            labels = service "instance" (s: [ s.url ]);
             annotations = {
               summary = "${serviceName} is down{{ if eq $labels.instance \"http://127.0.0.1:8080/\" }} (or the VPN tunnel is){{ end }}";
               resolved = "${serviceName} is back up";
@@ -124,6 +145,7 @@ let
             alert = "PublicSiteDown";
             expr = ''probe_success{job="public"} == 0'';
             "for" = "5m";
+            labels = service "instance" (s: lib.optional (s ? public) s.public);
             annotations = {
               summary = "${host} is down";
               resolved = "${host} is back up";
@@ -142,6 +164,7 @@ let
             alert = "ExporterDown";
             expr = "up == 0";
             "for" = "5m";
+            labels = service "job" (s: s.jobs or [ ]);
             annotations = {
               summary = "Can't scrape {{ $labels.job }}";
               resolved = "Scraping {{ $labels.job }} again";
@@ -184,9 +207,10 @@ let
             };
           }
           {
-            # jellyfin_stream_count has no series while nothing is playing
+            # jellyfin_stream_count has no series while nothing is playing, and
+            # none while jelly-metrics is down, which mustn't read as idle
             alert = "JellyfinRestartPending";
-            expr = "jellyfin_pending_restart == 1 unless on () sum(jellyfin_stream_count) > 0";
+            expr = ''jellyfin_pending_restart == 1 unless on () (sum(jellyfin_stream_count) > 0 or up{job="jellyfin-metrics"} == 0)'';
             "for" = "1h";
             annotations = {
               summary = "Jellyfin needs a restart (nothing has played for an hour)";
@@ -221,8 +245,8 @@ let
     scrape_configs = [
       (probe "services" "http_2xx" (map (s: s.url) services))
       (probe "public" "http_2xx_direct" [
-        "https://stream.ted.ooo/health"
-        "https://request.ted.ooo/api/v1/status"
+        jellyfin.public
+        seerr.public
         # Bypasses Cloudflare Access, unlike the rest of the site
         "https://status.ted.ooo/api/healthcheck"
       ])

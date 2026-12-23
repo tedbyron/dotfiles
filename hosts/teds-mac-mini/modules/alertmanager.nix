@@ -22,6 +22,20 @@ let
       ];
     };
 
+    # One outage, one alert: while a service is down, its public site and
+    # scrape jobs failing too isn't news (labels from prometheus.nix). Once it's
+    # back, anything still failing alerts on its own
+    inhibit_rules = [
+      {
+        source_matchers = [ "alertname=ServiceDown" ];
+        target_matchers = [
+          "alertname=~ExporterDown|PublicSiteDown"
+          ''service=~".+"''
+        ];
+        equal = [ "service" ];
+      }
+    ];
+
     receivers = [
       {
         name = "discord";
