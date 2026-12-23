@@ -125,6 +125,13 @@ let
       exclude = [ ];
     }
     {
+      # Users that got the language defaults, so a restore doesn't reapply them
+      # over "Any language"
+      name = "jellyfin-user-defaults";
+      path = "${share}/jellyfin-user-defaults";
+      exclude = [ ];
+    }
+    {
       name = "qbittorrent";
       path = "${appSupport}/qBittorrent";
       exclude = [

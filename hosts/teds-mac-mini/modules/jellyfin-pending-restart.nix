@@ -10,13 +10,14 @@ let
     set -euo pipefail
     mkdir -p ${dir}
     # Drop the flag while Jellyfin is unreachable, or a stale 1 keeps the
-    # alert firing for a server that isn't running
+    # alert firing for a server that isn't running. Exit 0: ServiceDown already
+    # covers the outage, and failing would add a JobFailing alert
     if ! pending=$(${pkgs.curl}/bin/curl -fsS --max-time 10 \
       -H "Authorization: MediaBrowser Token=$(< ${tokenFile})" \
       http://127.0.0.1:8096/System/Info |
       ${pkgs.jq}/bin/jq -r 'if .HasPendingRestart then 1 else 0 end'); then
       rm -f ${dir}/jellyfin.prom
-      exit 1
+      exit 0
     fi
     tmp=$(mktemp ${dir}/.jellyfin.XXXXXX)
     echo "jellyfin_pending_restart $pending" > "$tmp"
